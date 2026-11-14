@@ -3,10 +3,8 @@ package shutdown
 import (
 	"errors"
 	"os"
-	"os/signal"
 	"runtime/pprof"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/ohait/forego/ctx"
@@ -87,11 +85,7 @@ func (this *shutter) holdAndWait() ReleaseFn {
 // setup signals and wait for the shutdown to complete
 func (this *shutter) waitForSignal(c ctx.C, cf ctx.CancelFunc) {
 	sigs := make(chan os.Signal, 3)
-	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM, syscall.SIGQUIT)
-
-	// TODO(oha): should we keep this here? seems a bit like unexpected magic to me
-	sigusr := make(chan os.Signal, 1)
-	signal.Notify(sigusr, syscall.SIGUSR1)
+	sigusr := notifySignals(sigs)
 
 	for i := 0; ; {
 		log.Infof(c, "waiting for signal...")

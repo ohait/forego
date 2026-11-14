@@ -39,7 +39,9 @@ func work(c ctx.C) {
 
 ## `WaitForSignal()`
 
-It blocks until there are no more active `Hold()`s, or 3 signals (INT, TERM or QUIT) has been detected.
+It blocks until there are no more active `Hold()`s, or 3 signals have been detected.
+On Unix it listens for INT, TERM and QUIT; on Windows it listens for interrupts
+(Ctrl+C and Ctrl+Break). Unix also supports SIGUSR1 to dump goroutines.
 
 When the first signal is detected calls `Begin()`
 
