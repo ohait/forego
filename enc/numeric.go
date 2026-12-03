@@ -2,6 +2,7 @@ package enc
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"reflect"
@@ -64,11 +65,29 @@ func (this Float) Uint64() (uint64, error) {
 	}
 	return uint64(this), nil
 }
-func (this Float) Float64() (float64, error)    { return float64(this), nil }
-func (this Float) String() string               { return strconv.FormatFloat(float64(this), 'g', -1, 64) }
-func (this Float) GoString() string             { return fmt.Sprintf("enc.Float{%v}", float64(this)) }
-func (this Float) native() any                  { return float64(this) }
-func (this Float) MarshalJSON() ([]byte, error) { return json.Marshal(float64(this)) }
+func (this Float) Float64() (float64, error) { return float64(this), nil }
+func (this Float) String() string            { return strconv.FormatFloat(float64(this), 'g', -1, 64) }
+func (this Float) GoString() string          { return fmt.Sprintf("enc.Float{%v}", float64(this)) }
+func (this Float) native() any               { return float64(this) }
+
+// JSON has no infinity literal. forego writes ±Inf as ±1e999: valid JSON
+// number syntax, which IEEE-754 parsers (JS, Python, jq, Postgres) read as
+// ±Inf, and which forego reads back as ±Inf. NaN has no representation at all
+// and is written as null.
+const infJSON = "1e999"
+
+func (this Float) MarshalJSON() ([]byte, error) {
+	f := float64(this)
+	switch {
+	case math.IsInf(f, 1):
+		return []byte(infJSON), nil
+	case math.IsInf(f, -1):
+		return []byte("-" + infJSON), nil
+	case math.IsNaN(f):
+		return []byte("null"), nil
+	}
+	return json.Marshal(f)
+}
 func (this Float) unmarshalInto(c ctx.C, handler Handler, into reflect.Value) error {
 	return unmarshalNumericInto(this, c, handler, into)
 }
@@ -87,9 +106,17 @@ func (this Digits) Int64() (int64, error) {
 func (this Digits) Uint64() (uint64, error) {
 	return strconv.ParseUint(string(this), 10, 64)
 }
-func (this Digits) Float64() (float64, error) { return strconv.ParseFloat(string(this), 64) }
-func (this Digits) String() string            { return string(this) }
-func (this Digits) GoString() string          { return fmt.Sprintf("enc.Num{%q}", string(this)) }
+func (this Digits) Float64() (float64, error) {
+	f, err := strconv.ParseFloat(string(this), 64)
+	// JSON has no infinity literal, so an out of range number such as 1e999 is
+	// how forego writes ±Inf. ParseFloat already returns ±Inf for it.
+	if errors.Is(err, strconv.ErrRange) {
+		return f, nil
+	}
+	return f, err
+}
+func (this Digits) String() string   { return string(this) }
+func (this Digits) GoString() string { return fmt.Sprintf("enc.Num{%q}", string(this)) }
 func (this Digits) MustFloat() Float {
 	f, err := strconv.ParseFloat(string(this), 64)
 	if err != nil {
