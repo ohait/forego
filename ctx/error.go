@@ -41,6 +41,8 @@ func Recover(c C, err *error) {
 		return
 	}
 	if *err != nil {
+		// TODO: Preserve the prior error as context, but make the panic primary
+		// and retain its stack instead of letting the existing error hide it.
 		*err = fmt.Errorf("%w: panic: %v", *err, rec)
 		return
 	}
