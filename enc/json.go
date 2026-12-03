@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 
 	"github.com/ohait/forego/ctx"
+	"github.com/ohait/forego/ctx/log"
 )
 
 func MustMarshal(c ctx.C, from any) Node {
 	n, err := Marshal(c, from)
 	if err != nil {
+		log.Errorf(c, "marshal: %v", err)
 		panic(err)
 	}
 	return n
